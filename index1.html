@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>PROJECT BUDGET</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui,sans-serif;color:#fff;background:#111;user-select:none}
+canvas{display:block;touch-action:none}
+#h{position:fixed;left:12px;top:10px;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5;line-height:1.4}
+#d{position:fixed;left:50%;top:50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none;z-index:4}
+#d::before,#d::after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#d::before{left:6px;top:0;width:2px;height:14px}
+#d::after{top:6px;left:0;height:2px;width:14px}
+#m{position:fixed;inset:0;background:#141a22f2;padding:20px 6vw;overflow:auto;z-index:20}
+h1{color:#ffb23e;margin:0 0 12px}
+select,button{font:inherit;padding:8px 12px;margin:4px;min-width:210px;border-radius:6px;border:1px solid #555;background:#222c38;color:#fff;cursor:pointer}
+button:hover{background:#314052}
+#bar{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,4px);display:flex;justify-content:center;gap:4px;flex-wrap:wrap;z-index:6;padding:0 6px}
+#bar button,#t button,#repUI button,#prepUI button{min-width:0;margin:0;padding:7px 9px;background:#000b;color:#fff;border:1px solid #888;border-radius:6px;font-size:12px;touch-action:none}
+#bar .on{background:#c97a12;border-color:#ffb23e}
+#pick{position:fixed;inset:6%;background:#141a22f5;overflow:auto;padding:16px;display:none;z-index:15;border:1px solid #555;border-radius:10px}
+#pick button{min-width:135px}
+#t{display:none}
+#joy{position:fixed;left:18px;bottom:110px;width:116px;height:116px;border-radius:58px;background:#fff2;border:2px solid #fff6;touch-action:none;z-index:6}
+#act{position:fixed;right:12px;bottom:110px;display:grid;grid-template-columns:68px 68px;gap:6px;z-index:6}
+#prepUI,#repUI,#repModal{position:fixed;left:50%;transform:translateX(-50%);z-index:12;background:#141a22ee;padding:10px 16px;border-radius:8px;border:1px solid #ffb23e;display:none;text-align:center}
+#prepUI,#repUI{top:12px}
+#repModal{top:42%;padding:18px 24px}
+#tunePanel{position:fixed;right:16px;top:16px;width:250px;background:#141a22ee;padding:14px;border-radius:10px;border:1px solid #ffb23e;display:none;z-index:16}
+#tunePanel button{width:100%;margin:4px 0;min-width:0}
+</style>
+</head>
+<body>
+<div id="h"></div><div id="d"></div><div id="bar"></div><div id="pick"></div>
+<div id="prepUI">
+  <div style="color:#ffb23e;font-weight:bold;margin-bottom:6px">ФАЗА ПОДГОТОВКИ — расставьте бойцов (M) и выдайте оружие (9 + ПКМ)</div>
+  <button id="startBattle" style="background:#2d8a3e;font-weight:bold">НАЧАТЬ БОЙ (Enter)</button>
+</div>
+<div id="repUI">
+  <div style="color:#55e0ff;font-weight:bold;margin-bottom:6px">ПОВТОР СЦЕНЫ | WASD полёт, Пробел/C высота | E сканер | Tab выход</div>
+  <button id="repPause">Пауза (P)</button><button id="repRestart">Заново (R)</button>
+  <button id="repXray">Сканер (E)</button><button id="repExit">Выход (Tab)</button>
+</div>
+<div id="repModal">
+  <div style="font-size:16px;font-weight:bold;margin-bottom:10px">Посмотреть записанную сцену?</div>
+  <button id="repYes" style="background:#2d8a3e;min-width:90px">Да</button>
+  <button id="repNo" style="background:#9e2a2a;min-width:90px">Нет</button>
+</div>
+<div id="tunePanel">
+  <div style="color:#ffb23e;font-weight:bold;margin-bottom:6px">ТЮНИНГ ОРУЖИЯ (Y)</div>
+  <button id="tScope">Прицел: ВЫКЛ</button><button id="tSupp">Глушитель: ВЫКЛ</button>
+  <button id="tExt">Увел. магазин: ВЫКЛ</button><button id="tClear">Прозрачный магазин: ВЫКЛ</button>
+  <hr style="border-color:#444">
+  <div style="font-size:12px;margin-bottom:4px">Белый маркер (рисуй мышью по оружию):</div>
+  <div style="display:flex;gap:4px"><button id="mThin">Тонкий</button><button id="mMed">Средний</button><button id="mThick">Толстый</button></div>
+  <button id="mRotate">Повернуть оружие</button><button id="mErase">Стереть маркер</button>
+  <button id="tDone" style="background:#2d8a3e;margin-top:8px">Готово (Y)</button>
+</div>
+<div id="t"><div id="joy"></div><div id="act">
+  <button data-k="KeyB">Ящик</button><button data-k="KeyM">Человек</button>
+  <button data-k="KeyQ">Замор.</button><button data-k="KeyF">Очистить</button>
+  <button id="adsBtn">Прицел</button><button data-k="KeyY">Тюнинг</button>
+  <button data-k="KeyC">Сесть</button><button data-k="Space">Прыжок</button>
+  <button data-k="Tab">Меню</button><button id="use">ДЕЙСТВИЕ</button>
+</div></div>
+<div id="m">
+  <h1>PROJECT BUDGET</h1>
+  <select id="mode"><option>Sandbox</option><option>Laboratory</option><option>Zombie Survival</option><option>Экшен: друг против друга</option><option>Экшен: все против меня</option></select><br>
+  <select id="gun"></select><br>
+  <select id="gfx"><option value="0.6">Графика: низкая</option><option value="1" selected>Средняя</option><option value="1.5">Высокая (тени)</option></select><br>
+  <label><input type="checkbox" id="blood" checked> Кровь / Эффекты попаданий</label><br>
+  <button id="play" style="background:#c97a12;font-weight:bold">PLAY (новая сцена)</button><button id="back">Вернуться</button>
+  <p style="max-width:720px;line-height:1.5;color:#ccc">
+    <b>Управление:</b> WASD ходить, Shift бег, C присесть, Пробел прыжок, X ragdoll. <b>1–9</b> инструменты (9 — выдача оружия в экшене на ПКМ), <b>G</b> выбор оружия.<br>
+    <b>Действия:</b> ЛКМ взять / стрелять / воткнуть-вытащить нож, <b>ПКМ</b> прицел (или выдать оружие), колесо — дальность, <b>E</b> вращать / кнопки на карте, <b>Q</b> заморозить объект, <b>V</b> соединить два предмета.<br>
+    <b>Спавн и мир:</b> <b>B</b> ящик, <b>N</b> бочка, <b>M</b> персонаж, <b>K</b> машина, <b>R</b> перезарядка, <b>Y</b> тюнинг оружия + белый маркер, <b>Z</b> запись/повтор сцены (в повторе: <b>E</b> сканер, <b>P</b> пауза, <b>R</b> заново, <b>Tab</b> выход), <b>F</b> очистить сцену, <b>Tab</b> меню.
+  </p>
+</div>
+<script src="https://cloudflare.com"></script>
+<script>
+const T = THREE, $ = i => document.getElementById(i), R = Math.random;
+const LIST = {"Пистолет":"Glock 17,Glock 19,Beretta 92FS,Desert Eagle,Colt M1911","Винтовка":"AK-74,AK-47,M4A1,HK416,FN SCAR-L","ПП":"MP5,MP7,P90,Uzi","Дробовик":"Remington 870,Mossberg 500,Benelli M4","Снайперская":"SVD Dragunov,AWM,Barrett M82","Пулемёт":"M249,PKM,RPK-74","Метательное":"Коктейль Молотова,Осколочная граната"};
+const ST = {"Пистолет":[.22,.14,28,15,1,.25],"Винтовка":[.10,.22,34,30,1,.75],"ПП":[.065,.11,20,35,1,.45],"Дробовик":[.85,.38,18,7,9,.75],"Снайперская":[1.1,.65,100,6,1,1.05],"Пулемёт":[.08,.22,30,100,1,.95],"Метательное":[1.0,.4,90,1,1,.2]};
+const W = [];
+for (const c in LIST) { $("gun").innerHTML += `<optgroup label="${c}">${LIST[c].split(",").map(n => { W.push({ n, c, s: ST[c] }); return `<option value="${W.length - 1}">${n}</option>`; }).join("")}</optgroup>`; }
+const ren = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+document.body.prepend(ren.domElement);
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(70, 1, .1, 250);
+function size() { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+onresize = size; size();
+ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.1; ren.shadowMap.type = T.PCFSoftShadowMap;
+const sun = new T.DirectionalLight(0xffffff, 1.15); sun.shadow.mapSize.set(1024, 1024); sun.position.set(12, 24, 10);
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 70 });
+scene.add(sun, new T.HemisphereLight(0xf4f7ff, 0x777c85, 0.75));
+const unit = new T.BoxGeometry(1, 1, 1), cyl = new T.CylinderGeometry(.5, .5, 1, 16), ball = new T.SphereGeometry(.5, 16, 12), mats = {};
+const mat = c => mats[c] || (mats[c] = new T.MeshStandardMaterial({ color: c, roughness: .68, metalness: .15 }));
+function mk(g, c, w, h, d, x = 0, y = 0, z = 0, p = scene) { const m = new T.Mesh(g, mat(c)); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; p.add(m); return m; }
+function makeGridTex(bg = "#d8dce2", line = "#4a5058", sub = "#9aa0a8", mark = true) {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  x.fillStyle = bg; x.fillRect(0, 0, 256, 256); x.strokeStyle = sub; x.lineWidth = 1;
+  for (let i = 64; i < 256; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(256, i); x.stroke(); }
+  x.strokeStyle = line; x.lineWidth = 3; x.strokeRect(0, 0, 256, 256);
+  if (mark) { x.fillStyle = "#333840"; x.font = "bold 18px monospace"; x.fillText("+01", 12, 26); }
+  const tex = new T.CanvasTexture(c); tex.wrapS = tex.wrapT = T.RepeatWrapping; return tex;
+}
+const world = new T.Group(); scene.add(world);
+let bodies = [], ps = [], walls = [], links = [], buddy = null, run = false, tool = 2, held = null;
+let yaw = 0, pitch = -.15, slow = 1, acc = 0, K = {}, fire = false, cool = 0, ammo = 30, rel = 0, relTimer = 0, pumpAnim = 0;
+let wave = 0, kills = 0, first = null, mode = "Sandbox", ads = false, prepPhase = false;
+let firePools = [], activeGrenades = [], droppedProps = [], waterChamber = null;
+const tuneState = { scope: false, suppressor: false, extMag: false, clearMag: false, markerSize: 4 };
+const markerCanvas = document.createElement("canvas"); markerCanvas.width = markerCanvas.height = 256;
+const markerCtx = markerCanvas.getContext("2d");
+const markerTex = new T.CanvasTexture(markerCanvas);
+let tuningMode = false, tuneYaw = Math.PI / 2;
+
+function pt(b, x, y, z, r) { const p = { x, y, z, px: x, py: y, pz: z, r, b }; b.ps.push(p); ps.push(p); return p; }
+const len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+function con(b, i, j, min) { b.cs.push([b.ps[i], b.ps[j], min || len(b.ps[i], b.ps[j]), !!min]); }
+function wall(x, z, w, h, d, c, y0 = 0, tex = null) {
+  walls.push({ x, z, w, h, d, y0 });
+  const m = new T.Mesh(unit, tex ? new T.MeshStandardMaterial({ map: tex, roughness: .75 }) : mat(c));
+  m.scale.set(w, h, d); m.position.set(x, y0 + h / 2, z); m.castShadow = m.receiveShadow = true;
+  world.add(m); return m;
+}
+function buildSandboxRoom() {
+  scene.background = new T.Color(0xcfd4dc);
+  const fTex = makeGridTex("#e2e5ea", "#454a52", "#9fa6b0", true); fTex.repeat.set(30, 30);
+  const wTex = makeGridTex("#cfd4dc", "#505660", "#959ca6", false); wTex.repeat.set(30, 12);
+  const addFloor = (x, z, w, d, y = -0.25) => {
+    const t = fTex.clone(); t.needsUpdate = true; t.repeat.set(w / 2, d / 2);
+    const m = new T.Mesh(unit, new T.MeshStandardMaterial({ map: t, roughness: .7 }));
+    m.scale.set(w, .5, d); m.position.set(x, y, z); m.receiveShadow = true; world.add(m);
+  };
+  addFloor(-11.25, 0, 37.5, 60); addFloor(21.25, 0, 17.5, 60);
+  addFloor(10, -14.25, 5, 31.5); addFloor(10, 18.25, 5, 23.5);
+  addFloor(10, 4, 5, 5, -5.25);
+  wall(7.4, 4, .2, 5, 5, 0x606670, -5); wall(12.6, 4, .2, 5, 5, 0x606670, -5);
+  wall(10, 1.4, 5, 5, .2, 0x606670, -5); wall(10, 6.6, 5, 5, .2, 0x606670, -5);
+  wall(0, -30, 60, 24, .5, 0xcccccc, 0, wTex); wall(0, 30, 60, 24, .5, 0xcccccc, 0, wTex);
+  wall(-30, 0, .5, 24, 60, 0xcccccc, 0, wTex); wall(30, 0, .5, 24, 60, 0xcccccc, 0, wTex);
+  addFloor(0, 0, 60, 60, 24.25);
+  for (let i = -18; i <= 18; i += 12) mk(unit, 0xffffff, 1.2, .12, 48, i, 23.9, 0, world);
+  wall(-4, 5, 4.5, 2.6, .45, 0x7a828e, 0, wTex);
+  const cx = -12, cz = -6, glassMat = new T.MeshStandardMaterial({ color: 0xaaddff, transparent: true, opacity: .32, roughness: .1 });
+  const addGlass = (x, z, w, h, d) => {
+    walls.push({ x, z, w, h, d, y0: 0 });
+    const m = new T.Mesh(unit, glassMat); m.scale.set(w, h, d); m.position.set(x, h / 2, z); world.add(m); return m;
+  };
+  addGlass(cx, cz - 1.75, 3.5, 3, .08); addGlass(cx - 1.75, cz, .08, 3, 3.5); addGlass(cx + 1.75, cz, .08, 3, 3.5);
+  const doorMesh = addGlass(cx, cz + 1.75, 3.5, 3, .08), doorWall = walls[walls.length - 1];
+  const waterMesh = new T.Mesh(unit, new T.MeshStandardMaterial({ color: 0x1e90ff, transparent: true, opacity: .55 }));
+  waterMesh.scale.set(3.38, .01, 3.38); waterMesh.position.set(cx, .01, cz); world.add(waterMesh);
+  mk(unit, 0x22262e, .4, 1.3, .4, cx + 2.2, .65, cz + 1.75, world);
+  const bDoor = mk(unit, 0xffb23e, .18, .18, .18, cx + 2.2, 1.1, cz + 1.98, world);
+  const bWater = mk(unit, 0x1e90ff, .18, .18, .18, cx + 2.2, .82, cz + 1.98, world);
+  const bDrain = mk(unit, 0xaaaaaa, .18, .18, .18, cx + 2.2, .54, cz + 1.98, world);
+  waterChamber = { cx, cz, level: 0, target: 0, open: false, doorMesh, doorWall, waterMesh, bDoor, bWater, bDrain };
+}
+function buildFiveStoryHouse() {
+  scene.background = new T.Color(0x9fb4cc);
+  const fTex = makeGridTex("#7a8088", "#3a3e44", "#5c626a", false); fTex.repeat.set(35, 35);
+  const g = new T.Mesh(unit, new T.MeshStandardMaterial({ map: fTex, roughness: .85 }));
+  g.scale.set(70, .5, 70); g.position.y = -.25; g.receiveShadow = true; world.add(g);
+  wall(0, -35, 70, 22, .5, 0x888888); wall(0, 35, 70, 22, .5, 0x888888);
+  wall(-35, 0, .5, 22, 70, 0x888888); wall(35, 0, .5, 22, 70, 0x888888);
+  for (let fl = 0; fl < 5; fl++) {
+    const y0 = fl * 3.2;
+    if (fl > 0) {
+      wall(-4, -2, 16, .25, 16, 0xb8bec6, y0);
+      wall(8, -4, 8, .25, 12, 0xb8bec6, y0);
+      for (let s = 0; s < 8; s++) wall(8, 2.5 + s * .45, 3.6, .25, .6, 0x8c929a, y0 - 3.2 + s * .4);
+    }
+    wall(-12, -2, .35, 3.2, 16, 0xc9ced6, y0); wall(12, -2, .35, 3.2, 16, 0xc9ced6, y0);
+    wall(0, -10, 24, 3.2, .35, 0xc9ced6, y0);
+    wall(-7, 6, 10, 3.2, .35, 0xc9ced6, y0); wall(7, 6, 10, 3.2, .35, 0xc9ced6, y0);
+    wall(0, -4, .3, 3.2, 12, 0xd8dde4, y0);
+    mk(unit, 0x5c3a21, 2.2, .75, .9, -8.5, y0 + .38, -7, world);
+    mk(unit, 0x3b2818, 1.4, .6, .8, -5, y0 + .3, -5, world);
+    mk(unit, 0x15171a, 1.2, .7, .12, -5, y0 + .95, -9.6, world);
+    mk(cyl, 0x8b4513, .35, .4, .35, 4, y0 + .2, -8.5, world);
+    mk(ball, 0x2e8b57, .55, .6, .55, 4, y0 + .6, -8.5, world);
+  }
+  wall(0, -2, 24.5, .35, 16.5, 0x707680, 16);
+}
+function box(x, y, z, w, h, d, c, type = "box") {
+  const b = { type, ps: [], cs: [], w, h, d, c, x, y, z };
+  const r = Math.min(w, h, d) * .2;
+  for (let i = 0; i < 8; i++) pt(b, x + (i & 1 ? .5 : -.5) * (w - 2 * r), y + (i & 2 ? .5 : -.5) * (h - 2 * r), z + (i & 4 ? .5 : -.5) * (d - 2 * r), r);
+  for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) con(b, i, j);
+  const g = b.g = new T.Group; g.matrixAutoUpdate = false;
+  mk(type == "barrel" ? cyl : unit, c, w, h, d, 0, 0, 0, g);
+  if (type == "car") {
+    mk(unit, 0x223344, w * .5, h * .8, d * .95, -.2, h * .8, 0, g);
+    for (const a of [-.33, .33]) for (const s of [-.5, .5]) mk(cyl, 0x111111, .7, .3, .7, a * w, -h * .45, s * d, g).rotation.x = Math.PI / 2;
+  }
+  world.add(g); bodies.push(b); return b;
+}
+const J = [[0,1.68],[0,1.38],[0,.95],[-.32,1.12],[-.38,.85],[.32,1.12],[.38,.85],[-.14,.52],[-.15,.09],[.14,.52],[.15,.09]];
+const BONES = [[0,1,.12],[1,2,.4],[1,3,.13],[3,4,.11],[1,5,.13],[5,6,.11],[2,7,.17],[7,8,.14],[2,9,.17],[9,10,.14]];
+function man(x, z, shirt, kind = "npc", y0 = 0) {
+  const b = { type: "man", kind, ps: [], cs: [], x, z, y: y0, vy: 0, yaw: 0, ph: 0, hp: 100, rag: false, t: 0, legs: 0, stun: 0, armor: 0, panic: 0, surrender: 0 };
+  J.forEach((j, i) => pt(b, x + j[0], y0 + j[1], z, i == 0 ? .16 : i < 3 ? .18 : .09));
+  BONES.forEach(n => con(b, n[0], n[1]));
+  for (const [i, j, m] of [[0,2,.68],[3,2,.3],[5,2,.3],[7,9,.22],[8,10,.2],[1,8,.8],[1,10,.8],[0,3,.3],[0,5,.3]]) con(b, i, j, m);
+  const skin = kind == "zombie" ? 0x7da05a : 0xd2a079;
+  b.g = new T.Group;
+  b.bm = BONES.map((n, i) => mk(cyl, i == 0 ? skin : i < 2 || i == 2 || i == 4 ? shirt : i == 3 || i == 5 ? skin : 0x2c3444, 1, 1, 1, 0, 0, 0, b.g));
+  b.jm = J.map((j, i) => i ? mk(ball, i == 4 || i == 6 ? skin : i == 8 || i == 10 ? 0x17120e : i < 6 && i != 2 ? shirt : 0x2c3444, i > 7 && i % 2 == 0 ? .2 : i < 3 ? .3 : .13, i > 7 && i % 2 == 0 ? .12 : .13, i > 7 && i % 2 == 0 ? .24 : i < 3 ? .24 : .13, 0, 0, 0, b.g) : null);
+  b.head = mk(ball, skin, .3, .34, .3, 0, 0, 0, b.g);
+  for (const s of [-.18, .18]) { mk(ball, 0xf2f2ee, .2, .12, .1, s, .07, .44, b.head); mk(ball, 0x24486b, .09, .09, .06, s, .07, .49, b.head); }
+  if (kind == "fighter") {
+    b.armor = 60;
+    b.vest = mk(unit, 0x181a1f, .44, .48, .3, 0, 0, 0, b.g);
+    b.hat = mk(ball, 0x2a6e38, 1.08, .55, 1.08, 0, .26, 0, b.head);
+  } else {
+    mk(ball, 0x3a2618, 1.04, .6, 1.04, 0, .25, 0, b.head);
+  }
+  world.add(b.g); bodies.push(b); return b;
+}
+function bleed(dt) {
+  for (const m of dec) { m.userData.t -= dt; if (m.userData.t < 5) m.material.opacity = Math.max(0, m.userData.t / 5); if (m.userData.t <= 0) { scene.remove(m); m.material.dispose(); } }
+  dec = dec.filter(m => m.userData.t > 0);
+  for (const m of bodyDecals) { m.userData.t -= dt; if (m.userData.t < 5) m.material.opacity = Math.max(0, m.userData.t / 5); if (m.userData.t <= 0) { if (m.parent) m.parent.remove(m); m.material.dispose(); } }
+  bodyDecals = bodyDecals.filter(m => m.userData.t > 0);
+  for (const f of bl) {
+    const p = f.m.position, v = f.v; f.life -= dt; v.y -= 9.8 * dt; p.addScaledVector(v, dt);
+    if (p.y < .02) { decal(p.x, .01, p.z, .14, .14, R() * 6.28); f.done = true; }
+    else if (f.life <= 0) f.done = true;
+    if (f.done) scene.remove(f.m);
+  }
+  bl = bl.filter(f => !f.done);
+  for (const b of bodies) {
+    if (b.type !== "man" || b.hp >= 100 || !b.wound) continue;
+    const h = b.ps[b.wound];
+    if (b.hp > 0 && R() < dt * 3) drip(h, 0, 0, 0, .03);
+    if (b.rag && h.y < .4 && b.poolTimer > 0) {
+      b.poolTimer -= dt;
+      if (!b.pool || !b.pool.parent) b.pool = decal(h.x, .012, h.z, .12, .12, R() * 6.28);
+      else if (b.pool.scale.x < .8) { const k = b.pool.scale.x + dt * .1; b.pool.scale.set(k, k, 1); }
+    }
+  }
+}
+function pose(b, dt, crouch) {
+  b.t += dt; b.stun = Math.max(0, b.stun - dt); b.panic = Math.max(0, b.panic - dt);
+  if (!b.rag && b.hp > 0 && b.bleedOut > 0) { b.bleedOut -= dt; b.hp -= dt * 2.2; if (b.hp <= 0) drop(b); }
+  if (b.rag && b.hp > 0 && !b.headKO && !b.knifePinned) {
+    if (b.standDelay > 0) { b.standDelay -= dt; return; }
+    b.standPhase = (b.standPhase || 0) + dt;
+    if (b.standPhase < .7) b.ps[1].y += (.55 - b.ps[1].y) * .15;
+    else if (b.standPhase < 1.4) { b.ps[2].y += (.65 - b.ps[2].y) * .18; b.ps[1].y += (1.05 - b.ps[1].y) * .18; }
+    else if (b.standPhase < 2.1) { b.ps[2].y += (.95 - b.ps[2].y) * .22; b.ps[1].y += (1.38 - b.ps[1].y) * .22; b.ps[0].y += (1.68 - b.ps[0].y) * .22; }
+    else { b.standPhase = 0; b.rag = false; b.x = b.ps[2].x; b.z = b.ps[2].z; }
+    return;
+  }
+  if (b.rag) return;
+  const s = Math.sin(b.ph), c = Math.cos(b.ph);
+  J.forEach((j, i) => {
+    let x = j[0], y = j[1], z = 0;
+    const sw = Math.sin(b.ph + (i == 3 || i == 4 || i > 8 ? Math.PI : 0)) * Math.min(b.sp || 0, 1.5);
+    if (i > 6) z = sw * (i % 2 ? .16 : .34); else if (i > 2) z = -sw * (i % 2 ? .12 : .25);
+    if (crouch && i < 8) y -= .38;
+    if ((b.aim || b.w) && i > 2 && i < 7) { z = i % 2 ? .3 : .6; y = 1.35; }
+    if (b.surrender > 0 && i > 2 && i < 7) { y = i % 2 ? 1.55 : 1.85; z = .15; }
+    const p = b.ps[i]; p.px = p.x; p.py = p.y; p.pz = p.z;
+    p.x = b.x + x * c + z * s; p.y = b.y + y; p.z = b.z - x * s + z * c;
+  });
+}
+const inPit = (x, z) => mode === "Sandbox" && x > 7.5 && x < 12.5 && z > 1.5 && z < 6.5;
+function step(dt) {
+  const g = 9.8 * dt * dt;
+  for (const b of bodies) {
+    if (b.frozen || (b.type == "man" && !b.rag)) continue;
+    for (const p of b.ps) {
+      const vx = (p.x - p.px) * .99, vy = (p.y - p.py) * .99, vz = (p.z - p.pz) * .99;
+      p.px = p.x; p.py = p.y; p.pz = p.z; p.x += vx; p.y += vy - g; p.z += vz;
+      if (waterChamber && waterChamber.level > .2 && Math.abs(p.x - waterChamber.cx) < 1.7 && Math.abs(p.z - waterChamber.cz) < 1.7 && p.y < waterChamber.level) {
+        p.y += g * 1.45; p.px += (p.x - p.px) * .15; p.pz += (p.z - p.pz) * .15;
+      }
+    }
+  }
+  if (held) {
+    const d = new T.Vector3(); cam.getWorldDirection(d).multiplyScalar(held.dist).add(cam.position);
+    const p = held.p, dx = (d.x - p.x) * .22, dy = (d.y - p.y) * .22, dz = (d.z - p.z) * .22;
+    for (const q of p.b.ps) { q.x += dx; q.y += dy; q.z += dz; }
+  }
+  for (let it = 0; it < 5; it++) {
+    for (const b of bodies) if (!b.frozen && (b.type != "man" || b.rag)) for (const [a, c, l, min] of b.cs) {
+      const dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-6;
+      if (min && d >= l) continue; const f = (d - l) / d * .5;
+      a.x += dx * f; a.y += dy * f; a.z += dz * f; c.x -= dx * f; c.y -= dy * f; c.z -= dz * f;
+    }
+  }
+  for (const p of ps) {
+    const b = p.b; if (b.frozen || (b.type == "man" && !b.rag)) continue;
+    const pit = inPit(p.x, p.z) && p.py < .6, fy = pit ? -5 : 0;
+    if (pit && p.y < 0) { p.x = Math.max(7.6, Math.min(12.4, p.x)); p.z = Math.max(1.6, Math.min(6.4, p.z)); }
+    if (p.y < fy + p.r) { p.y = fy + p.r; p.px += (p.x - p.px) * .25; p.pz += (p.z - p.pz) * .25; }
+    for (const w of walls) {
+      if (p.y < (w.y0 || 0) || p.y > (w.y0 || 0) + w.h + p.r) continue;
+      const ox = w.w / 2 + p.r - Math.abs(p.x - w.x), oz = w.d / 2 + p.r - Math.abs(p.z - w.z);
+      if (ox > 0 && oz > 0) { if (ox < oz) p.x += p.x < w.x ? -ox : ox; else p.z += p.z < w.z ? -oz : oz; }
+    }
+  }
+}
+const A = new T.Vector3, B = new T.Vector3, C = new T.Vector3, UP = new T.Vector3(0, 1, 0), Q = new T.Quaternion;
+function draw() {
+  for (const b of bodies) {
+    const q = b.ps;
+    if (b.type == "man") {
+      BONES.forEach(([i, j, w], n) => {
+        const m = b.bm[n]; A.set(q[i].x, q[i].y, q[i].z); B.set(q[j].x, q[j].y, q[j].z); C.subVectors(B, A);
+        m.position.addVectors(A, B).multiplyScalar(.5); m.scale.set(w, C.length(), n == 1 ? .25 : w);
+        m.quaternion.setFromUnitVectors(UP, C.normalize());
+      });
+      b.jm.forEach((m, i) => { if (m) { m.position.set(q[i].x, q[i].y, q[i].z); m.rotation.y = b.yaw; } });
+      if (b.vest) { b.vest.position.set(q[1].x, (q[1].y + q[2].y) / 2, q[1].z); b.vest.rotation.y = b.yaw; }
+      if (b.wm) { b.wm.position.set(q[6].x + Math.sin(b.yaw) * .2, q[6].y, q[6].z + Math.cos(b.yaw) * .2); b.wm.rotation.y = b.yaw; }
+      b.head.position.set(q[0].x, q[0].y, q[0].z); b.head.rotation.set(0, b.yaw, 0);
+    } else {
+      let x = 0, y = 0, z = 0; for (const p of q) { x += p.x / 8; y += p.y / 8; z += p.z / 8; }
+      A.set(q[1].x - q[0].x, q[1].y - q[0].y, q[1].z - q[0].z).normalize();
+      B.set(q[2].x - q[0].x, q[2].y - q[0].y, q[2].z - q[0].z); C.crossVectors(A, B).normalize(); B.crossVectors(C, A);
+      b.g.matrix.makeBasis(A, B, C).setPosition(x, y, z); b.g.matrixWorldNeedsUpdate = true;
+    }
+  }
+}
+const gunG = new T.Group(); scene.add(cam); cam.add(gunG);
+let swing = 0, swayX = 0, swayY = 0, weaponStains = [], magBullets = [];
+function setGun() {
+  gunG.clear(); magBullets = [];
+  if (tool == 3) { // Вертикальный нож
+    mk(unit, 0x2b1d12, .045, .06, .15, 0, 0, 0, gunG);
+    mk(unit, 0x777777, .03, .11, .025, 0, 0, .085, gunG);
+    mk(unit, 0xd8dde2, .012, .065, .28, 0, .01, .23, gunG); return;
+  }
+  if (tool == 7) { // Вертикальное мачете
+    mk(unit, 0x2b1d12, .05, .065, .17, 0, 0, 0, gunG);
+    mk(unit, 0x555555, .04, .09, .02, 0, 0, .095, gunG);
+    mk(unit, 0xb9c0c6, .014, .095, .54, 0, .015, .36, gunG); return;
+  }
+  if (tool == 1) { mk(unit, 0x2a6fd0, .12, .12, .4, 0, 0, 0, gunG); mk(ball, 0x55e0ff, .15, .15, .15, 0, 0, .25, gunG); return; }
+  const w = W[$("gun").value], n = w.n;
+  const paintMat = new T.MeshStandardMaterial({ color: 0x1b1c1e, map: markerTex, roughness: .6 });
+  const B = (x, y, z, col, px, py, pz, rx = 0, paint = false) => {
+    const m = paint ? new T.Mesh(unit, paintMat) : mk(unit, col, x, y, z, px, py, pz, gunG);
+    if (paint) { m.scale.set(x, y, z); m.position.set(px, py, pz); gunG.add(m); }
+    m.rotation.x = rx; return m;
+  };
+  const C = (r, l, col, y, z) => { const m = mk(cyl, col, r, l, r, 0, y, z, gunG); m.rotation.x = Math.PI / 2; return m; };
+  if (n.includes("Молотов")) { C(.07, .22, 0x4a2e16, 0, .1); mk(ball, 0xff8800, .04, .06, .04, 0, .14, .1, gunG); return; }
+  if (n.includes("граната")) { mk(ball, 0x3b4d2b, .09, .12, .09, 0, 0, .1, gunG); mk(unit, 0x888888, .03, .04, .03, 0, .07, .1, gunG); return; }
+  // Детализированный корпус (АК-74 и др.) + обвесы тюнинга
+  B(.065, .085, .3, 0x18191c, 0, 0, 0, 0, true);
+  B(.055, .11, .24, 0x6b3a18, 0, -.03, -.26, -.12, true); // приклад
+  B(.042, .12, .055, 0x18191c, 0, -.09, -.1, .35);         // пистолетная рукоять
+  B(.068, .07, .22, 0x6b3a18, 0, -.005, .25, 0, true);    // цевьё
+  C(.024, .34, 0x111214, .01, .48);                        // ствол
+  C(.028, .22, 0x222428, .045, .26);                       // газовая трубка
+  B(.014, .07, .016, 0x111111, 0, .055, .58);              // мушка
+  C(.036, .065, 0x111111, .01, .66);                       // ДТК АК-74
+  // Магазин (обычный / увеличенный / прозрачный с патронами)
+  const magH = tuneState.extMag ? .22 : .14;
+  if (tuneState.clearMag) {
+    const cm = new T.Mesh(unit, new T.MeshStandardMaterial({ color: 0xcccccc, transparent: true, opacity: .35 }));
+    cm.scale.set(.048, magH, .082); cm.position.set(0, -.11 - (magH - .14) / 2, .08); cm.rotation.x = -.25; gunG.add(cm);
+    for (let k = 0; k < 8; k++) magBullets.push(mk(cyl, 0xd4af37, .016, .05, .016, 0, -.06 - k * .018, .075 + k * .004, gunG));
+  } else {
+    B(.048, magH, .082, n.includes("AK") ? 0x9e4316 : 0x1a1b1d, 0, -.11 - (magH - .14) / 2, .08, -.25);
+  }
+  if (tuneState.scope) { B(.044, .048, .16, 0x111214, 0, .075, .02); mk(ball, 0x22aaff, .032, .032, .01, 0, .075, .1, gunG); }
+  if (tuneState.suppressor) C(.048, .22, 0x121315, .01, .76);
+}
+function clearSceneAll() {
+  for (const m of dec) { scene.remove(m); m.material.dispose(); } dec = [];
+  for (const m of bodyDecals) { if (m.parent) m.parent.remove(m); m.material.dispose(); } bodyDecals = [];
+  for (const f of bl) scene.remove(f.m); bl = [];
+  for (const s of weaponStains) if (s.parent) s.parent.remove(s); weaponStains = [];
+  for (const p of droppedProps) world.remove(p); droppedProps = [];
+  for (let i = bodies.length - 1; i >= 0; i--) {
+    if (bodies[i] === buddy) continue;
+    world.remove(bodies[i].g);
+    for (const p of bodies[i].ps) { const idx = ps.indexOf(p); if (idx !== -1) ps.splice(idx, 1); }
+    bodies.splice(i, 1);
+  }
+}
+function spawnGun(wIdx, x, y, z) {
+  const w = W[wIdx], c = w.s;
+  const w = W[wIdx], c = w.s;
+  const g = new T.Group(); mk(unit, 0x202226, .06, .08, c[5], 0, 0, 0, g);
+  g.position.set(x, y, z); world.add(g);
+  return { w, g, cd: 0, am: c[3] };
+}
+function startGame() {
+  mode = $("mode").value; world.clear(); bodies = []; ps = []; walls = []; links = [];
+  clearSceneAll();
+  const q = +$("gfx").value; ren.setPixelRatio(Math.min(devicePixelRatio, q)); ren.shadowMap.enabled = q > 1;
+  const isAction = mode.startsWith("Экшен");
+  if (isAction) { buildFiveStoryHouse(); prepPhase = true; $("prepUI").style.display = "block"; }
+  else { buildSandboxRoom(); prepPhase = false; $("prepUI").style.display = "none"; }
+  buddy = man(0, 8, 0x2e6db4, "player"); buddy.g.visible = false;
+  if (!isAction) { box(2, .6, 4, 1, 1, 1, 0xb8864b); man(0, 2, 0x3b7a57, "npc"); }
+  ammo = Math.round(W[$("gun").value].s[3] * (tuneState.extMag ? 1.5 : 1));
+  setGun(); $("m").style.display = "none"; run = true;
+}
+$("play").onclick = startGame;
+$("back").onclick = () => { if (buddy) { $("m").style.display = "none"; run = true; } };
+$("startBattle").onclick = () => { prepPhase = false; $("prepUI").style.display = "none"; };
+$("gun").onchange = () => { ammo = W[$("gun").value].s[3]; setGun(); };
+function toggleTune() {
+  if (tool !== 2) return;
+  tuningMode = !tuningMode;
+  $("tunePanel").style.display = tuningMode ? "block" : "none";
+  if (tuningMode && document.pointerLockElement) document.exitPointerLock();
+}
+$("tScope").onclick = () => { tuneState.scope = !tuneState.scope; $("tScope").textContent = "Прицел: " + (tuneState.scope ? "ВКЛ" : "ВЫКЛ"); setGun(); };
+$("tSupp").onclick = () => { tuneState.suppressor = !tuneState.suppressor; $("tSupp").textContent = "Глушитель: " + (tuneState.suppressor ? "ВКЛ" : "ВЫКЛ"); setGun(); };
+$("tExt").onclick = () => { tuneState.extMag = !tuneState.extMag; $("tExt").textContent = "Увел. магазин: " + (tuneState.extMag ? "ВКЛ" : "ВЫКЛ"); setGun(); };
+$("tClear").onclick = () => { tuneState.clearMag = !tuneState.clearMag; $("tClear").textContent = "Прозрачный магазин: " + (tuneState.clearMag ? "ВКЛ" : "ВЫКЛ"); setGun(); };
+$("mThin").onclick = () => tuneState.markerSize = 2;
+$("mMed").onclick = () => tuneState.markerSize = 5;
+$("mThick").onclick = () => tuneState.markerSize = 10;
+$("mRotate").onclick = () => tuneYaw += Math.PI;
+$("mErase").onclick = () => { markerCtx.clearRect(0, 0, 256, 256); markerTex.needsUpdate = true; };
+$("tDone").onclick = toggleTune;
+const ray = new T.Raycaster();
+function shoot() {
+  const w = W[$("gun").value], s = w.s;
+  if (ammo <= 0 || cool > 0 || relTimer > 0) return;
+  cool = s[0]; ammo--; hitCat = w.c;
+  if (w.c === "Дробовик") pumpAnim = .45;
+  if (magBullets.length) magBullets.forEach((b, idx) => b.visible = idx < Math.ceil((ammo / s[3]) * magBullets.length));
+  const o = new T.Vector3(), d = new T.Vector3(); cam.getWorldPosition(o); cam.getWorldDirection(d);
+  for (let k = 0; k < s[4]; k++) {
+    const dir = d.clone().add(new T.Vector3((R() - .5) * .06, (R() - .5) * .06, (R() - .5) * .06)).normalize();
+    shotDir = dir; let best = null, bd = 120;
+    for (const b of bodies) if (b !== buddy && b.type === "man") for (const p of b.ps) {
+      const v = new T.Vector3(p.x - o.x, p.y - o.y, p.z - o.z), t = v.dot(dir);
+      if (t > 0 && t < bd && v.lengthSq() - t * t < (p.r + .08) ** 2) { bd = t; best = p; }
+    }
+    if (best) damage(best.b, s[2], best, s[1]);
+  }
+}
+function reloadWeapon() {
+  if (relTimer > 0 || tool !== 2) return;
+  const w = W[$("gun").value];
+  relTimer = w.c === "Дробовик" ? 1.4 : 1.6;
+  const mag = mk(unit, 0x1a1b1d, .05, .14, .08, buddy.x + .2, buddy.y + 1.1, buddy.z, world);
+  droppedProps.push(mag);
+  setTimeout(() => {
+    const maxA = Math.round(w.s[3] * (tuneState.extMag ? 1.5 : 1));
+    ammo = ammo > 0 && w.c !== "Дробовик" ? maxA + 1 : maxA;
+    magBullets.forEach(b => b.visible = true);
+    relTimer = 0;
+  }, relTimer * 1000);
+}
+let recActive = false, replayMode = false, replayPaused = false, replayFrame = 0, replayData = [], xrayOn = false;
+function toggleRecord() {
+  if (replayMode) return;
+  if (!recActive) { replayData = []; recActive = true; }
+  else { recActive = false; $("askRep").style.display = "block"; if (document.pointerLockElement) document.exitPointerLock(); }
+}
+$("repNo").onclick = () => { replayData = []; $("askRep").style.display = "none"; };
+$("repYes").onclick = () => {
+  $("askRep").style.display = "none";
+  if (replayData.length) { replayMode = true; replayPaused = false; replayFrame = 0; $("repUI").style.display = "block"; }
+};
+$("repPause").onclick = () => replayPaused = !replayPaused;
+$("repRestart").onclick = () => { replayFrame = 0; replayPaused = false; };
+$("repXray").onclick = () => {
+  xrayOn = !xrayOn;
+  for (const b of bodies) if (b.type === "man") {
+    b.bm.forEach(m => { m.material = m.material.clone(); m.material.transparent = xrayOn; m.material.opacity = xrayOn ? .28 : 1; });
+  }
+};
+$("repExit").onclick = () => {
+  replayMode = false; replayData = []; $("repUI").style.display = "none";
+  if (xrayOn) $("repXray").click();
+};
+const TOOLS = ["1:Рука","2:Оружие","3:Нож","4:Зажиг.","5:Канистра","6:Бинт","7:Мачете","8:Трос","9:Выдать"];
+$("bar").innerHTML = TOOLS.map((t, i) => `<button data-i="${i + 1}">${t}</button>`).join("");
+$("bar").onclick = e => { const i = +e.target.dataset.i; if (i) { tool = i; setGun(); } };
+addEventListener("keydown", e => {
+  K[e.code] = true;
+  if (e.code === "Tab") { e.preventDefault(); if (replayMode) { $("repExit").click(); return; } run = !run; $("m").style.display = run ? "none" : "block"; }
+  if (e.code === "KeyF") clearSceneAll();
+  if (e.code === "KeyY") toggleTune();
+  if (e.code === "KeyZ") toggleRecord();
+  if (e.code === "KeyR") { if (replayMode) replayFrame = 0; else reloadWeapon(); }
+  if (e.code === "KeyP" && replayMode) replayPaused = !replayPaused;
+  if (e.code === "KeyE") {
+    if (replayMode) { $("repXray").click(); return; }
+    if (waterChamber) {
+      const o = new T.Vector3(), d = new T.Vector3(); cam.getWorldPosition(o); cam.getWorldDirection(d); ray.set(o, d);
+      const hits = ray.intersectObjects([waterChamber.bDoor, waterChamber.bWater, waterChamber.bDrain]);
+      if (hits.length && hits[0].distance < 4) {
+        const hit = hits[0].object;
+        if (hit === waterChamber.bDoor) { waterChamber.open = !waterChamber.open; waterChamber.doorMesh.position.x = waterChamber.open ? waterChamber.cx - 3.5 : waterChamber.cx; waterChamber.doorWall.x = waterChamber.doorMesh.position.x; }
+        if (hit === waterChamber.bWater) waterChamber.target = 2.6;
+        if (hit === waterChamber.bDrain) waterChamber.target = 0;
+      }
+    }
+  }
+  if (e.code === "KeyB") box(buddy.x + Math.sin(yaw) * 2.5, buddy.y + 1, buddy.z + Math.cos(yaw) * 2.5, .9, .9, .9, 0xb8864b);
+  if (e.code === "KeyN") box(buddy.x + Math.sin(yaw) * 2.5, buddy.y + 1, buddy.z + Math.cos(yaw) * 2.5, .7, 1.1, .7, 0xc93b2b, "barrel");
+  if (e.code === "KeyK") box(buddy.x + Math.sin(yaw) * 4, buddy.y + 1, buddy.z + Math.cos(yaw) * 4, 2.2, 1.1, 4.2, 0x3a6ea5, "car");
+  if (e.code === "KeyM") {
+    const isAct = mode.startsWith("Экшен");
+    const m = man(buddy.x + Math.sin(yaw) * 3, buddy.z + Math.cos(yaw) * 3, Math.random() * 0xffffff | 0, isAct ? "fighter" : "npc", buddy.y);
+    if (isAct) m.w = spawnGun(+$("gun").value, m.x, m.y + 1, m.z);
+  }
+  if (e.code.startsWith("Digit")) { const n = +e.code[5]; if (n >= 1 && n <= 9) { tool = n; setGun(); } }
+});
+addEventListener("keyup", e => K[e.code] = false);
+addEventListener("contextmenu", e => e.preventDefault());
+addEventListener("mousedown", e => {
+  if (!run || tuningMode || replayMode) return;
+  if (e.button === 0) {
+    if (!document.pointerLockElement && ren.domElement.requestPointerLock) ren.domElement.requestPointerLock();
+    fire = true;
+    if (tool === 2) shoot();
+    else if (tool === 3 || tool === 7) {
+      const o = new T.Vector3(), d = new T.Vector3(); cam.getWorldPosition(o); cam.getWorldDirection(d);
+      for (const b of bodies) if (b !== buddy && b.type === "man") {
+        if (b.knifePinned) { b.knifePinned = false; blood(b.ps[1], d.clone().negate(), 1.4); gunG.position.z = 0; return; }
+        if (Math.hypot(b.ps[1].x - o.x, b.ps[1].y - o.y, b.ps[1].z - o.z) < 2.4) { b.knifePinned = true; damage(b, 40, b.ps[1], .2); gunG.position.z = -.35; return; }
+      }
+    }
+  } else if (e.button === 2) {
+    if (tool === 9 && mode.startsWith("Экшен")) {
+      const o = new T.Vector3(); cam.getWorldPosition(o);
+      for (const b of bodies) if (b !== buddy && b.type === "man" && Math.hypot(b.ps[1].x - o.x, b.ps[1].z - o.z) < 4) {
+        if (b.w) world.remove(b.w.g); b.w = spawnGun(+$("gun").value, b.x, b.y + 1, b.z);
+      }
+    } else { ads = true; $("d").style.display = "none"; }
+  }
+});
+addEventListener("mouseup", e => { if (e.button === 0) fire = false; if (e.button === 2) { ads = false; $("d").style.display = "block"; } });
+addEventListener("mousemove", e => {
+  if (tuningMode && e.buttons === 1) {
+    const x = (e.offsetX / innerWidth) * 256, y = (e.offsetY / innerHeight) * 256;
+    markerCtx.fillStyle = "#ffffff"; markerCtx.beginPath(); markerCtx.arc(x, y, tuneState.markerSize, 0, 7); markerCtx.fill(); markerTex.needsUpdate = true; return;
+  }
+  if (document.pointerLockElement === ren.domElement) {
+    yaw -= e.movementX * .0022; pitch = Math.max(-1.45, Math.min(1.45, pitch - e.movementY * .0022));
+    swayX = Math.max(-.08, Math.min(.08, swayX + e.movementX * .0006)); swayY = Math.max(-.08, Math.min(.08, swayY - e.movementY * .0006));
+  }
+});
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!run) { ren.render(scene, cam); return; }
+  cool = Math.max(0, cool - dt);
+  if (fire && tool === 2 && !tuningMode && !replayMode) shoot();
+  if (replayMode) {
+    const spd = (K.ShiftLeft ? 12 : 6) * dt;
+    if (K.KeyW) { cam.position.x -= Math.sin(yaw) * spd; cam.position.z -= Math.cos(yaw) * spd; }
+    if (K.KeyS) { cam.position.x += Math.sin(yaw) * spd; cam.position.z += Math.cos(yaw) * spd; }
+    if (K.KeyA) { cam.position.x -= Math.cos(yaw) * spd; cam.position.z += Math.sin(yaw) * spd; }
+    if (K.KeyD) { cam.position.x += Math.cos(yaw) * spd; cam.position.z -= Math.sin(yaw) * spd; }
+    if (K.Space) cam.position.y += spd; if (K.KeyC) cam.position.y -= spd;
+    cam.rotation.set(pitch, yaw, 0, "YXZ");
+    if (!replayPaused && replayData.length) {
+      const snap = replayData[replayFrame];
+      snap.forEach((s, i) => { if (bodies[i] && bodies[i].ps) bodies[i].ps.forEach((p, j) => { if (s[j]) { p.x = s[j][0]; p.y = s[j][1]; p.z = s[j][2]; } }); });
+      replayFrame = (replayFrame + 1) % replayData.length;
+    }
+    draw(); ren.render(scene, cam); return;
+  }
+  if (!prepPhase && !tuningMode) {
+    if (waterChamber && Math.abs(waterChamber.level - waterChamber.target) > .01) {
+      waterChamber.level += Math.sign(waterChamber.target - waterChamber.level) * dt * .8;
+      waterChamber.waterMesh.scale.y = Math.max(.01, waterChamber.level); waterChamber.waterMesh.position.y = waterChamber.level / 2;
+    }
+    const spd = (K.ShiftLeft ? 7.5 : 4.2) * dt; let mx = 0, mz = 0;
+    if (K.KeyW) { mx -= Math.sin(yaw); mz -= Math.cos(yaw); } if (K.KeyS) { mx += Math.sin(yaw); mz += Math.cos(yaw); }
+    if (K.KeyA) { mx -= Math.cos(yaw); mz += Math.sin(yaw); } if (K.KeyD) { mx += Math.cos(yaw); mz -= Math.sin(yaw); }
+    buddy.x += mx * spd; buddy.z += mz * spd; buddy.yaw = yaw + Math.PI;
+    if (K.Space && buddy.y <= .01) buddy.vy = 5.5;
+    buddy.vy -= 14 * dt; buddy.y = Math.max(inPit(buddy.x, buddy.z) ? -5 : 0, buddy.y + buddy.vy * dt);
+    for (const b of bodies) {
+      if (b === buddy || b.type !== "man" || b.rag || b.hp <= 0) continue;
+      if (b.kind === "fighter" && b.w) {
+        let target = buddy, bestD = Math.hypot(buddy.x - b.x, buddy.z - b.z);
+        for (const o of bodies) if (o !== b && o.type === "man" && !o.rag && o.hp > 0) { const d = Math.hypot(o.x - b.x, o.z - b.z); if (d < bestD) { bestD = d; target = o; } }
+        b.yaw = Math.atan2(target.x - b.x, target.z - b.z);
+        if (bestD > 6) { b.x += Math.sin(b.yaw) * 3.2 * dt; b.z += Math.cos(b.yaw) * 3.2 * dt; b.ph += dt * 8; }
+        b.w.cd = Math.max(0, b.w.cd - dt);
+        if (b.w.cd <= 0 && bestD < 25) { b.w.cd = b.w.w.s[0] * 2.5; shotDir = new T.Vector3(Math.sin(b.yaw), 0, Math.cos(b.yaw)); if (target !== buddy && R() < .35) damage(target, b.w.w.s[2] * .6, target.ps[1], .2); }
+      } else if (b.panic > 0) {
+        b.x += Math.sin(b.yaw) * 4.5 * dt; b.z += Math.cos(b.yaw) * 4.5 * dt; b.ph += dt * 11;
+        if (R() < dt * .15) { drop(b); b.standDelay = 1.6; }
+      }
+      pose(b, dt, false);
+    }
+    step(dt); bleed(dt);
+    if (recActive) { replayData.push(bodies.map(b => b.ps.map(p => [p.x, p.y, p.z]))); if (replayData.length > 900) replayData.shift(); }
+  }
+  cam.position.set(buddy.x, buddy.y + (K.KeyC ? 1.15 : 1.62), buddy.z); cam.rotation.set(pitch, yaw, 0, "YXZ");
+  const targetFov = ads ? (tuneState.scope ? 42 : 54) : 70; cam.fov += (targetFov - cam.fov) * .18; cam.updateProjectionMatrix();
+  swayX *= .85; swayY *= .85;
+  if (tuningMode) { gunG.position.lerp(new T.Vector3(0, -.05, -.42), .2); gunG.rotation.y += (tuneYaw - gunG.rotation.y) * .2; }
+  else {
+    const gx = ads ? 0 : .22 + swayX, gy = ads ? (tuneState.scope ? -.075 : -.045) : -.18 + swayY, gz = ads ? -.28 : -.38 + (pumpAnim > 0 ? .08 : 0);
+    pumpAnim = Math.max(0, pumpAnim - dt); gunG.position.lerp(new T.Vector3(gx, gy, gz), .22); gunG.rotation.set(0, Math.PI + swayX * 1.5, 0);
+  }
+  draw();
+  $("h").innerHTML = `<b>PROJECT BUDGET</b> | Патроны: ${ammo} ${relTimer > 0 ? "(Перезарядка...)" : ""} | NPC: ${bodies.filter(b => b.type === "man" && b !== buddy).length} ${recActive ? "<span style='color:#ff4444'>● REC</span>" : ""}`;
+  ren.render(scene, cam);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
